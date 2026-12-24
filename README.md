@@ -7,7 +7,7 @@ FlightFactor 777 v2（X-Plane 12）驾驶舱漏光修复 / Cabin light leak fix 
 ---
 
 ## 中文
-
+注意！！！：补丁patchxplane因规避相关法律风险已删除
 ### 这是什么
 修复 FlightFactor 777 v2 在 X-Plane 12 中**客舱点光（`LIGHT_PARAM`）照进驾驶舱**导致驾驶舱漏光/发绿的问题。
 另附带一个 Steam X-Plane 12.4.5 的 `X-Plane.exe` 补丁工具（`camera/minimum_agl` 默认 1.7 → -15000、教员台 ILS/VOR 崩溃修复）。
@@ -79,7 +79,7 @@ payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat
 ---
 
 ## English
-
+Attention!!!: The patch 'patchxplane' has been removed to avoid related legal risks.
 ### What is this
 Fixes cabin point lights (`LIGHT_PARAM`) leaking into the cockpit of the FlightFactor 777 v2 in X-Plane 12.
 Also ships a patch tool for the Steam X-Plane 12.4.5 `X-Plane.exe` (`camera/minimum_agl` default 1.7 → -15000 and a flight-instructor ILS/VOR crash fix).
