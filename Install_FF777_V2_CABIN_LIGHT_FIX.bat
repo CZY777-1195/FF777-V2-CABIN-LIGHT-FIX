@@ -1,0 +1,172 @@
+@echo off
+chcp 65001 >nul
+setlocal EnableExtensions EnableDelayedExpansion
+title 777V2 修复一键安装
+
+net session >nul 2>&1
+if errorlevel 1 (
+    echo [信息] 需要管理员权限，正在弹出授权窗口，请点击“是”...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    exit /b
+)
+
+set "SRC=%~dp0"
+set "XPDIR=%~1"
+if defined XPDIR set "XPDIR=!XPDIR:"=!"
+if not defined XPDIR set "XPDIR=C:\Program Files (x86)\Steam\steamapps\common\X-Plane 12"
+
+echo.
+echo ============================================
+echo   FlightFactor 777V2 修复一键安装
+echo ============================================
+echo.
+
+if not exist "!XPDIR!\X-Plane.exe" (
+    echo 未在默认位置找到 X-Plane 12：
+    echo   !XPDIR!
+    echo.
+    set /p "XPDIR=请粘贴 X-Plane 12 安装目录后按回车: "
+    set "XPDIR=!XPDIR:"=!"
+    if not exist "!XPDIR!\X-Plane.exe" (
+        echo [错误] 该目录下没有 X-Plane.exe，安装中止。
+        pause
+        exit /b 1
+    )
+)
+echo X-Plane 目录：!XPDIR!
+echo.
+
+if not exist "!XPDIR!\Resources\plugins\FlyWithLua\Scripts" (
+    echo [警告] 未找到 FlyWithLua 插件（Resources\plugins\FlyWithLua\Scripts）。
+    echo        没有它，客舱灯隐藏脚本不会运行。
+    choice /C YN /N /M "仍要继续安装其余文件吗？ Y=继续，N=取消: "
+    if !errorlevel!==2 exit /b 0
+    echo.
+)
+
+set "MISSING=0"
+for %%S in ("X-Plane.exe" "773_Cabin_Lights.obj" "777_Cabin_Lights.obj" "f_cabin_lights.obj" "f_crew_lamps.obj" "ff777_cabinlight_zone.lua") do (
+    if not exist "!SRC!%%~S" (
+        echo [错误] 修复包文件缺失：!SRC!%%~S
+        set "MISSING=1"
+    )
+)
+if "%MISSING%"=="1" (
+    echo        请把本 BAT 放在修复包文件夹内（解压完整）再运行。
+    pause
+    exit /b 1
+)
+
+:wait_xp
+tasklist /FI "IMAGENAME eq X-Plane.exe" 2>nul | find /I "X-Plane.exe" >nul
+if not errorlevel 1 (
+    echo [警告] X-Plane 正在运行，文件被占用无法替换。
+    choice /C YN /N /M "按 Y 自动结束 X-Plane 进程，或按 N 我手动关闭后再继续: "
+    if !errorlevel!==1 (
+        echo 正在结束 X-Plane...
+        taskkill /F /IM X-Plane.exe /T >nul 2>&1
+        timeout /t 2 /nobreak >nul
+    )
+    echo.
+    goto wait_xp
+)
+
+set "BKROOT=!XPDIR!\777V2_fixes_backup"
+for /f "delims=" %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss"') do set "TS=%%T"
+set "BK=!BKROOT!\!TS!"
+set "MANIFEST=!BK!\manifest.txt"
+set /a OK_NEW=0, OK_SAME=0, FAIL=0
+
+echo 开始检查并安装...
+call :install_one "X-Plane.exe" "X-Plane.exe"
+call :install_one "773_Cabin_Lights.obj" "Aircraft\FlightFactor777_200ER\objects\777\cbn\773_Cabin_Lights.obj"
+call :install_one "777_Cabin_Lights.obj" "Aircraft\FlightFactor777_200ER\objects\777\cbn\777_Cabin_Lights.obj"
+call :install_one "f_cabin_lights.obj" "Aircraft\FlightFactor777_200ER\objects\777\cbn_cargo\f_cabin_lights.obj"
+call :install_one "f_crew_lamps.obj" "Aircraft\FlightFactor777_200ER\objects\777\cbn_cargo\f_crew_lamps.obj"
+call :install_one "ff777_cabinlight_zone.lua" "Resources\plugins\FlyWithLua\Scripts\ff777_cabinlight_zone.lua"
+
+if exist "!XPDIR!\Resources\plugins\FlyWithLua\Scripts (Quarantine)" del /F /Q "!XPDIR!\Resources\plugins\FlyWithLua\Scripts (Quarantine)\*ff777_cabinlight_zone*" >nul 2>&1
+
+if "%OK_NEW%"=="0" if exist "!BKROOT!" rmdir "!BKROOT!" >nul 2>&1
+
+echo.
+echo ================= 安装结果 =================
+echo   新安装/更新：%OK_NEW% 个
+echo   已是最新：    %OK_SAME% 个
+echo   失败：        %FAIL% 个
+echo ============================================
+echo.
+
+if not "%FAIL%"=="0" (
+    echo [未完全成功] 有 %FAIL% 个文件失败。
+    echo              请确认已完全退出 X-Plane 后重新运行本脚本。
+    pause
+    exit /b 1
+)
+
+echo [完成] 修复已安装成功。
+if exist "!BK!\manifest.txt" echo        原文件已备份到：!BK!
+echo        如需还原原版，运行同目录的 Restore_FF777_V2_CABIN_LIGHT_FIX.bat
+echo        请完全退出并重新启动 X-Plane 12 使改动生效。
+echo.
+pause
+exit /b 0
+
+:install_one
+set "SRCFILE=%~1"
+set "RELPATH=%~2"
+call :gethash "!SRC!!SRCFILE!"
+set "HS=!HASH!"
+set "HD=ABSENT"
+if exist "!XPDIR!\!RELPATH!" (
+    call :gethash "!XPDIR!\!RELPATH!"
+    set "HD=!HASH!"
+)
+if /I "!HS!"=="!HD!" (
+    echo   [已是最新] !RELPATH!
+    set /a OK_SAME+=1
+    exit /b 0
+)
+if not exist "!BK!" mkdir "!BK!"
+if /I "!HD!"=="ABSENT" (
+    echo ABSENT^|!RELPATH!>>"!MANIFEST!"
+    echo   [新增] !RELPATH!
+    set "DOCOPY=1"
+) else (
+    echo FILE^|!RELPATH!>>"!MANIFEST!"
+    for %%P in ("!BK!\!RELPATH!") do mkdir "%%~dpP" 2>nul
+    copy /Y /B "!XPDIR!\!RELPATH!" "!BK!\!RELPATH!" >nul
+    if errorlevel 1 (
+        echo   [失败] 备份原文件失败：!RELPATH!
+        set /a FAIL+=1
+        set "DOCOPY=0"
+    ) else (
+        echo   [备份] !RELPATH!
+        set "DOCOPY=1"
+    )
+)
+if "!DOCOPY!"=="1" (
+    copy /Y /B "!SRC!!SRCFILE!" "!XPDIR!\!RELPATH!" >nul
+    if errorlevel 1 (
+        echo   [失败] 复制失败：!RELPATH!
+        set /a FAIL+=1
+    ) else (
+        call :gethash "!XPDIR!\!RELPATH!"
+        if /I "!HASH!"=="!HS!" (
+            echo   [安装] !RELPATH!
+            set /a OK_NEW+=1
+        ) else (
+            echo   [失败] 校验不一致：!RELPATH!
+            set /a FAIL+=1
+        )
+    )
+)
+exit /b 0
+
+:gethash
+set "HASH="
+for /f "delims=" %%L in ('certutil -hashfile "%~1" SHA256 2^>nul ^| findstr /R "^[0-9a-fA-F][0-9a-fA-F ]*$"') do (
+    if not defined HASH set "HASH=%%L"
+)
+set "HASH=!HASH: =!"
+exit /b
