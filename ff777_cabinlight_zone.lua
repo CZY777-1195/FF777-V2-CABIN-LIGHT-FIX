@@ -1,9 +1,20 @@
--- FF 777 cabin point-light zone control (v11: all FF777 variants, 777F curtain = door/anim > 0 opens)
--- Cabin point lights are wrapped in one outer group that is hidden while
--- FlyWithLua/ff777_cabinlight_hide == 1:
+-- FF 777 cabin point-light zone control (v12: works on the very first aircraft load)
+--
+-- The cabin point lights are wrapped in ONE outer group that is hidden while
+-- 1-sim/ckpt/bLamps/cabinPassButton >= 0.5:
 --   773_Cabin_Lights.obj  (777-300ER)
 --   777_Cabin_Lights.obj  (777-200ER / 777-200LR / 777-200ER_xp12_lo)
 --   f_cabin_lights.obj    (777F, cargo cabin lights)
+--   f_crew_lamps.obj      (777F, crew rest lamps)
+--
+-- Why this dataref and not a FlyWithLua custom dataref:
+--   a FlyWithLua script only starts after the aircraft OBJ files have been parsed
+--   on the first load after X-Plane starts, so a "FlyWithLua/..." dataref does not
+--   exist yet when X-Plane binds ANIM_hide, and the first load would not hide anything
+--   (you had to reload the aircraft a second time). 1-sim/ckpt/bLamps/cabinPassButton
+--   is an FF777 dataref that already exists when the aircraft loads (like every other
+--   1-sim dataref used by the FF777 OBJ files), is unused by any FF777 OBJ/ACF
+--   (0 references) and is not written by the FF777 plugin. This script drives it.
 --
 -- Door plane (metres measured from the nose):
 --   wall_back.obj main plane = 2.00 m behind its mount point.
@@ -13,17 +24,19 @@
 --   hide_z = door_plane - CG_distance - 0.05 m.
 --
 -- Rules (FF777 only):
---   * external view                                    -> lights ON   (hide = 0)
+--   * external view                                    -> lights ON   (hidden = 0)
 --   * cockpit door starts opening (anim > 0.0005)      -> lights ON immediately
 --   * door closing: lights ON until the door is < 0.02 open OR predicted to be fully
 --     closed within the next 0.1 s                      -> lights OFF in cockpit
 --   * door closed, camera > 0.05 m past the door into the cockpit (z < hide_z)
---                                                      -> lights OFF  (hide = 1)
---   * door closed, camera on the cabin side of the door -> lights ON  (hide = 0)
--- 777F has no cockpit door but a curtain in front of the crew rest. It shares the same
--- 1-sim/ckpt/door/anim channel as the door (0 = closed, > 0 = opening/open); the curtain
+--                                                      -> lights OFF  (hidden = 1)
+--   * door closed, camera on the cabin side of the door -> lights ON  (hidden = 0)
+-- 777F has no cockpit door but a curtain in front of the crew rest. It uses the same
+-- 1-sim/ckpt/door/anim channel as the door (0 = closed, > 0 = open); the curtain
 -- dataref 1-sim/anim/crewrestdoor is OR-ed in as a fallback. Same rules as the door.
--- Any other aircraft: script does nothing (custom dataref stays 0, no FF777 datarefs are read).
+-- Any other aircraft: script does nothing (does not read or write any FF777 dataref).
+
+local HIDE_DR = "1-sim/ckpt/bLamps/cabinPassButton"
 
 local WALL_PLANE_Z    = 2.00
 local MOUNT_300       = 4.91   -- 777-300ER
@@ -38,7 +51,7 @@ local path  = (type(AIRCRAFT_PATH) == "string") and AIRCRAFT_PATH or ""
 local fname = (type(AIRCRAFT_FILENAME) == "string") and AIRCRAFT_FILENAME or ""
 local IS_FF777 = string.find(string.lower(path), "flightfactor777", 1, true) ~= nil
 local IS_77F = string.find(string.upper(fname), "777-F", 1, true) ~= nil
-local DOOR_DR = "1-sim/ckpt/door/anim"   -- 77F: OR-ed with the curtain dataref below
+local DOOR_DR = "1-sim/ckpt/door/anim"
 local wall_mount = MOUNT_OTHER
 if string.find(fname, "300", 1, true) then wall_mount = MOUNT_300 end
 
@@ -51,17 +64,10 @@ if IS_FF777 then
 end
 local DOOR_HIDE_Z = (wall_mount + WALL_PLANE_Z) - cg_m - DOOR_MARGIN
 
-ff777_cabin_hide = create_dataref_table("FlyWithLua/ff777_cabinlight_hide", "Int")
-if ff777_cabin_hide == nil then
-    logMsg("ff777_cabinlight_zone: failed to create custom dataref")
-else
-    ff777_cabin_hide[0] = 0
-    if IS_FF777 then
-        logMsg(string.format("ff777_cabinlight_zone: active | %s | %s | mount=%.2f cg=%.2f m hide_z=%.2f",
-            fname, IS_77F and "curtain-aware mode (0=closed, >0=open)" or "door-aware mode", wall_mount, cg_m, DOOR_HIDE_Z))
-    else
-        logMsg("ff777_cabinlight_zone: inactive (not a FlightFactor 777)")
-    end
+if IS_FF777 then
+    logMsg(string.format("ff777_cabinlight_zone: active | %s | %s | mount=%.2f cg=%.2f m hide_z=%.2f | switch=%s",
+        fname, IS_77F and "curtain-aware mode (0=closed, >0=open)" or "door-aware mode",
+        wall_mount, cg_m, DOOR_HIDE_Z, HIDE_DR))
 
     local door_open = false
     local last_hide = nil
@@ -70,13 +76,9 @@ else
     local close_rate = nil
 
     function ff777_cabinlight_zone_update()
-        if not IS_FF777 then
-            ff777_cabin_hide[0] = 0
-            return
-        end
         local door = get(DOOR_DR)
         if IS_77F then
-            -- 777F: curtain uses the same orientation as the door (0 = closed, > 0 = open);
+            -- 777F: the curtain uses the same orientation as the door (0 = closed, > 0 = open);
             -- whichever of the two channels moves is taken as the opening amount
             local curtain = get("1-sim/anim/crewrestdoor")
             if curtain ~= nil and curtain > door then door = curtain end
@@ -124,7 +126,8 @@ else
                 hide = 1
             end
         end
-        ff777_cabin_hide[0] = hide
+        -- OBJ condition: ANIM_hide 0.5 10 1-sim/ckpt/bLamps/cabinPassButton -> hidden when 1.0
+        set(HIDE_DR, hide + 0.0)
         if hide ~= last_hide then
             last_hide = hide
             logMsg(string.format("ff777_cabinlight_zone: hide=%d | door=%.3f | open=%.3f | crewrestdoor=%.3f | z=%.2f",
@@ -132,4 +135,6 @@ else
         end
     end
     do_every_frame("ff777_cabinlight_zone_update()")
+else
+    logMsg("ff777_cabinlight_zone: inactive (not a FlightFactor 777)")
 end
