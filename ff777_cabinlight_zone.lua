@@ -1,4 +1,4 @@
--- FF 777 cabin point-light zone control (v12: works on the very first aircraft load)
+-- FF 777 cabin point-light zone control (v14: cockpit-view-only hiding, 777F curtain plane measured)
 --
 -- The cabin point lights are wrapped in ONE outer group that is hidden while
 -- 1-sim/ckpt/bLamps/cabinPassButton >= 0.5:
@@ -25,15 +25,23 @@
 --
 -- Rules (FF777 only):
 --   * external view                                    -> lights ON   (hidden = 0)
+--   * camera NOT in the 3D cockpit view (free camera, cabin walk, replay, ...)
+--                                                      -> lights ON   (hidden = 0), no hiding at all
 --   * cockpit door starts opening (anim > 0.0005)      -> lights ON immediately
 --   * door closing: lights ON until the door is < 0.02 open OR predicted to be fully
 --     closed within the next 0.1 s                      -> lights OFF in cockpit
---   * door closed, camera > 0.05 m past the door into the cockpit (z < hide_z)
+--   * only the 3D cockpit camera (view_type == 1026) with the door closed and
+--     camera > 0.05 m past the door into the cockpit (z < hide_z)
 --                                                      -> lights OFF  (hidden = 1)
 --   * door closed, camera on the cabin side of the door -> lights ON  (hidden = 0)
--- 777F has no cockpit door but a curtain in front of the crew rest. It uses the same
+-- 777F has no cockpit door: a curtain in front of the crew rest. It uses the same
 -- 1-sim/ckpt/door/anim channel as the door (0 = closed, > 0 = open); the curtain
--- dataref 1-sim/anim/crewrestdoor is OR-ed in as a fallback. Same rules as the door.
+-- dataref 1-sim/anim/crewrestdoor is OR-ed in as a fallback.
+-- The 777F cockpit is shorter than the airliner flight deck: its closed curtain plane
+-- was measured in the sim at pilots_head_z ~ -25.2 m (z=-25.0 shows the closed curtain
+-- right in front of the camera; -24.2 and -23.1 are already outside in the crew corridor).
+-- So 777F uses COCKPIT_REAR_Z_77F = -25.25 m as the cockpit boundary instead of the
+-- wall_back-derived value.
 -- Any other aircraft: script does nothing (does not read or write any FF777 dataref).
 
 local HIDE_DR = "1-sim/ckpt/bLamps/cabinPassButton"
@@ -46,6 +54,9 @@ local DOOR_MARGIN     = 0.05
 local DOOR_OPEN_ON    = 0.0005
 local DOOR_CLOSE_OFF  = 0.02
 local CLOSE_EARLY_SEC = 0.1
+local COCKPIT_VIEW_TYPE = 1026   -- X-Plane 3D cockpit view (view_type)
+local COCKPIT_NOSE_Z   = -35.0    -- safety lower bound
+local COCKPIT_REAR_Z_77F = -25.25 -- 777F closed-curtain plane measured in-sim
 
 local path  = (type(AIRCRAFT_PATH) == "string") and AIRCRAFT_PATH or ""
 local fname = (type(AIRCRAFT_FILENAME) == "string") and AIRCRAFT_FILENAME or ""
@@ -63,6 +74,7 @@ if IS_FF777 then
     end
 end
 local DOOR_HIDE_Z = (wall_mount + WALL_PLANE_Z) - cg_m - DOOR_MARGIN
+if IS_77F then DOOR_HIDE_Z = COCKPIT_REAR_Z_77F end
 
 if IS_FF777 then
     logMsg(string.format("ff777_cabinlight_zone: active | %s | %s | mount=%.2f cg=%.2f m hide_z=%.2f | switch=%s",
@@ -121,8 +133,14 @@ if IS_FF777 then
         end
 
         local hide = 0
-        if get("sim/graphics/view/view_is_external") == 0 then
-            if (not door_open) and get("sim/graphics/view/pilots_head_z") < DOOR_HIDE_Z then
+        -- Only hide when the camera is really inside the cockpit: 3D cockpit view AND
+        -- position inside the cockpit bounds. Outside the cockpit - free camera, walking
+        -- in the cabin/crew rest, replay, external views - never hide.
+        local z = get("sim/graphics/view/pilots_head_z")
+        if get("sim/graphics/view/view_is_external") == 0
+            and get("sim/graphics/view/view_type") == COCKPIT_VIEW_TYPE
+            and z ~= nil and z > COCKPIT_NOSE_Z and z < DOOR_HIDE_Z then
+            if not door_open then
                 hide = 1
             end
         end
@@ -130,8 +148,8 @@ if IS_FF777 then
         set(HIDE_DR, hide + 0.0)
         if hide ~= last_hide then
             last_hide = hide
-            logMsg(string.format("ff777_cabinlight_zone: hide=%d | door=%.3f | open=%.3f | crewrestdoor=%.3f | z=%.2f",
-                hide, get("1-sim/ckpt/door/anim"), door, get("1-sim/anim/crewrestdoor"), get("sim/graphics/view/pilots_head_z")))
+            logMsg(string.format("ff777_cabinlight_zone: hide=%d | door=%.3f | open=%.3f | crewrestdoor=%.3f | z=%.2f | vt=%.0f",
+                hide, get("1-sim/ckpt/door/anim"), door, get("1-sim/anim/crewrestdoor"), get("sim/graphics/view/pilots_head_z"), get("sim/graphics/view/view_type")))
         end
     end
     do_every_frame("ff777_cabinlight_zone_update()")
