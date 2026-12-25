@@ -67,6 +67,8 @@ python build_payload.py
 payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat
 ```
 
+从 GitHub 的 Release 下载 **Source code (zip)** 时，压缩包内**不含 OBJ**（版权原因）。可以直接双击根目录的 `Install_FF777_V2_CABIN_LIGHT_FIX.bat`：检测到缺 OBJ 且存在 `build_payload.py` 时，它会自动用你本机的正版文件生成 `payload\` 并继续安装（需要本机已安装 Python 3.10+）；也可按上面两步先手动生成。
+
 还原：`payload\Restore_FF777_V2_CABIN_LIGHT_FIX.bat`。原文件备份在 `<X-Plane 12>\777V2_fixes_backup\<时间戳>\`。
 安装/还原 BAT 与 `build_payload.py` 均**不写死安装目录**：自动探测（运行中的 X-Plane 进程、Steam 注册表与库、X-Plane 注册表、各盘常见位置），找不到时会提示输入；也可直接传目录（BAT）或 `--xplane "<目录>"`（脚本）。
 
@@ -127,6 +129,8 @@ python build_payload.py
 :: 2. close X-Plane, then right-click -> Run as administrator
 payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat
 ```
+
+The GitHub Release **Source code (zip)** intentionally contains no OBJ files (copyright). You can run `Install_FF777_V2_CABIN_LIGHT_FIX.bat` from the extracted folder directly: when OBJ files are missing and `build_payload.py` is next to it, the BAT automatically builds `payload\` from your own licensed files and continues the install (requires Python 3.10+ on your PC). Or run the two steps above manually.
 
 Restore: `payload\Restore_FF777_V2_CABIN_LIGHT_FIX.bat`. Originals are backed up under `<X-Plane 12>\777V2_fixes_backup\<timestamp>\`.
 The installer/restore BATs and `build_payload.py` contain **no hardcoded install path**: they auto-detect X-Plane 12 (running X-Plane process, Steam registry/libraries, Laminar registry, drive scan) and prompt for input if not found (or pass a folder / `--xplane "<folder>"`).
