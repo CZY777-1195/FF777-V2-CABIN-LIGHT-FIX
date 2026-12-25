@@ -1,4 +1,4 @@
--- FF 777 cabin point-light zone control (v10: all FF777 variants, 777F curtain polarity fixed)
+-- FF 777 cabin point-light zone control (v11: all FF777 variants, 777F curtain = door/anim > 0 opens)
 -- Cabin point lights are wrapped in one outer group that is hidden while
 -- FlyWithLua/ff777_cabinlight_hide == 1:
 --   773_Cabin_Lights.obj  (777-300ER)
@@ -20,10 +20,9 @@
 --   * door closed, camera > 0.05 m past the door into the cockpit (z < hide_z)
 --                                                      -> lights OFF  (hide = 1)
 --   * door closed, camera on the cabin side of the door -> lights ON  (hide = 0)
--- 777F has no cockpit door but a curtain in front of the crew rest. Its 1-sim/ckpt/door/anim
--- runs the other way round compared with the door: 0 = curtain open, 1 = curtain closed
--- (verified visually in the 77F cockpit). It is therefore inverted to an "open fraction"
--- before the rules above are applied: curtain open -> lights ON, curtain closed -> hidden.
+-- 777F has no cockpit door but a curtain in front of the crew rest. It shares the same
+-- 1-sim/ckpt/door/anim channel as the door (0 = closed, > 0 = opening/open); the curtain
+-- dataref 1-sim/anim/crewrestdoor is OR-ed in as a fallback. Same rules as the door.
 -- Any other aircraft: script does nothing (custom dataref stays 0, no FF777 datarefs are read).
 
 local WALL_PLANE_Z    = 2.00
@@ -59,7 +58,7 @@ else
     ff777_cabin_hide[0] = 0
     if IS_FF777 then
         logMsg(string.format("ff777_cabinlight_zone: active | %s | %s | mount=%.2f cg=%.2f m hide_z=%.2f",
-            fname, IS_77F and "curtain-aware mode (inverted: 0=open, 1=closed)" or "door-aware mode", wall_mount, cg_m, DOOR_HIDE_Z))
+            fname, IS_77F and "curtain-aware mode (0=closed, >0=open)" or "door-aware mode", wall_mount, cg_m, DOOR_HIDE_Z))
     else
         logMsg("ff777_cabinlight_zone: inactive (not a FlightFactor 777)")
     end
@@ -77,10 +76,10 @@ else
         end
         local door = get(DOOR_DR)
         if IS_77F then
-            -- 777F curtain: anim 0 = curtain open, 1 = curtain closed -> convert to openness
+            -- 777F: curtain uses the same orientation as the door (0 = closed, > 0 = open);
+            -- whichever of the two channels moves is taken as the opening amount
             local curtain = get("1-sim/anim/crewrestdoor")
             if curtain ~= nil and curtain > door then door = curtain end
-            door = 1.0 - door
         end
         local t = get("sim/time/total_running_time_sec")
 
