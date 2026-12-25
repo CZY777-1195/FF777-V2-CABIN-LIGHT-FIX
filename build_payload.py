@@ -22,7 +22,10 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import patch_cabin_lights as pcl  # noqa: E402
-import patch_xplane_exe as pxe    # noqa: E402
+try:
+    import patch_xplane_exe as pxe    # noqa: E402  (not shipped in this repository)
+except ImportError:
+    pxe = None
 
 REPO = pathlib.Path(__file__).resolve().parent
 def _auto_xplane():
@@ -92,20 +95,23 @@ def main(argv=None) -> int:
     out = pathlib.Path(a.out)
     print(f"[xplane] {xp}")
 
-    if not (xp / "X-Plane.exe").is_file():
+    if pxe is not None and not (xp / "X-Plane.exe").is_file():
         print(f"[error] X-Plane.exe not found under: {xp}\n        pass --xplane <your X-Plane 12 folder>", file=sys.stderr)
         return 1
     out.mkdir(parents=True, exist_ok=True)
 
-    # 1) X-Plane.exe
-    raw = (xp / "X-Plane.exe").read_bytes()
-    try:
-        patched = pxe.patch_bytes(raw)
-    except ValueError as e:
-        print(f"[error] {e}", file=sys.stderr)
-        return 1
-    (out / "X-Plane.exe").write_bytes(patched)
-    print(f"[{'already patched' if patched is raw else 'patched'}] X-Plane.exe            sha256={_sha16(out / 'X-Plane.exe')}")
+    # 1) X-Plane.exe (optional; only when patch_xplane_exe.py is present locally)
+    if pxe is None:
+        print("[skip] X-Plane.exe patch skipped (patch_xplane_exe.py is not part of this repository)")
+    else:
+        raw = (xp / "X-Plane.exe").read_bytes()
+        try:
+            patched = pxe.patch_bytes(raw)
+        except ValueError as e:
+            print(f"[error] {e}", file=sys.stderr)
+            return 1
+        (out / "X-Plane.exe").write_bytes(patched)
+        print(f"[{'already patched' if patched is raw else 'patched'}] X-Plane.exe            sha256={_sha16(out / 'X-Plane.exe')}")
 
     # 2) cabin light OBJs
     missing = False
