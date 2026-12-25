@@ -30,10 +30,13 @@ FlightFactor 777 v2（X-Plane 12）驾驶舱漏光修复 / Cabin light leak fix 
 | 门/帘子关闭 + 相机在客舱一侧 | 显示 |
 | 关门/合帘过程 | 预测剩余 ≤ 0.1 秒时提前隐藏 |
 
-驾驶舱边界按机型自动适配：777-300ER 后壁挂载 4.91 + 平面 2.00、CG 34.80 m → 阈值 −27.94 m；
-777-200ER / 200LR 挂载 5.30、CG 29.50 m → 阈值 −22.25 m；**777F 单独实测**：其封闭帘子平面在 `pilots_head_z ≈ -25.2 m`，
-阈值取 **−25.25 m**（不是 5.30+2.00 推算的 −22.25 m，用错会把帘子外的过道也判定成驾驶舱、拉帘仍隐藏灯光）。
-隐藏只在 `view_is_external == 0`、`view_type == 1026`（3D 驾驶舱）且 `-35 < pilots_head_z < 边界` 时生效。相机位置取自 `sim/graphics/view/pilots_head_z`。
+驾驶舱后边界按 `pilots_head_z` 实测（全部机型都做位置判定，不再使用 `wall_back` 公式）：
+- 777-300ER：**−31.42 m**（实机测得舱门平面约 −31.37 m；相机在 −31.25 时还在门外过道能看到 CREW ONLY 门，−31.45 已在驾驶舱内）
+- 777-200ER / 200LR：**−25.73 m**（与 300ER 共用 `cockpit777_xp12.obj` 舱门几何，按挂载 5.30 / CG 29.50 换算）
+- 777F：**−25.25 m**（实机测得封闭帘子平面约 −25.2 m）
+
+旧的 `wall_back` 公式（300ER −27.94、200ER/200LR/77F −22.25）把驾驶舱深度多算了约 3 m，会把门外过道也当成驾驶舱、关闭门/帘子后仍然隐藏灯光。
+隐藏只在 `view_is_external == 0`、`view_type == 1026`（3D 驾驶舱）且 `-35 < pilots_head_z < 边界` 时生效；相机位置取自 `sim/graphics/view/pilots_head_z`。
 
 ### 原理
 1. 777 的客舱照明是大量无遮挡的 `LIGHT_PARAM` 点光源，X-Plane 不会让它们被机身/舱壁遮挡，因此驾驶舱内也会被照亮。
@@ -108,11 +111,16 @@ On any other aircraft the script disables itself (when `AIRCRAFT_PATH` does not 
 | Door/curtain closed and camera on the cabin side | ON |
 | Door/curtain closing | OFF 0.1 s early, predicted from the closing speed |
 
-The cockpit boundary adapts per variant: 777-300ER wall mount 4.91 + plane 2.00, CG 34.80 m → threshold −27.94 m;
-777-200ER / 200LR mount 5.30, CG 29.50 m → threshold −22.25 m; **777F measured separately**: its closed curtain plane sits at
-`pilots_head_z ≈ -25.2 m`, threshold **−25.25 m** (not the −22.25 m from 5.30+2.00, which wrongly treated the corridor outside the
-curtain as cockpit and kept lights hidden with the curtain closed). Hiding only happens when `view_is_external == 0`,
-`view_type == 1026` (3D cockpit) and `-35 < pilots_head_z < boundary`. Camera z comes from `sim/graphics/view/pilots_head_z`.
+The cockpit rear boundary is measured in-sim in `pilots_head_z` for every variant (the old `wall_back` formula is no longer used):
+- 777-300ER: **−31.42 m** (closed cockpit door plane measured at about −31.37 m; at −31.25 the camera is still in the galley facing the
+  CREW ONLY door, at −31.45 it is inside the cockpit)
+- 777-200ER / 200LR: **−25.73 m** (shared `cockpit777_xp12.obj` door geometry, mount 5.30 / CG 29.50)
+- 777F: **−25.25 m** (closed curtain plane measured at about −25.2 m)
+
+The old `wall_back` formula (300ER −27.94, 200ER/200LR/77F −22.25) overestimated cockpit depth by ~3 m, wrongly treating the corridor
+outside the door/curtain as cockpit and keeping lights hidden with the door/curtain closed.
+Hiding only happens when `view_is_external == 0`, `view_type == 1026` (3D cockpit) and `-35 < pilots_head_z < boundary`.
+Camera z comes from `sim/graphics/view/pilots_head_z`.
 
 ### How it works
 1. Cabin lighting is a large set of unoccluded `LIGHT_PARAM` point lights; X-Plane does not occlude them against the fuselage, so they also light the cockpit.
