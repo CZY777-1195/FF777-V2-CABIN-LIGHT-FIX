@@ -7,7 +7,7 @@ on your machine: it reads your original X-Plane 12.4.5 executable and your origi
 FlightFactor 777 v2 OBJ files, generates the patched versions into one flat folder,
 and copies the FlyWithLua script, installer and restore BAT next to them.
 
-    python tools/build_payload.py --xplane "C:\\Program Files (x86)\\Steam\\steamapps\\common\\X-Plane 12"
+    python build_payload.py            (auto-detects X-Plane 12; or pass --xplane "<folder>")
     payload\\Install_FF777_V2_CABIN_LIGHT_FIX.bat   (right-click -> Run as administrator)
 
 Use --out to choose another output folder.
@@ -25,7 +25,54 @@ import patch_cabin_lights as pcl  # noqa: E402
 import patch_xplane_exe as pxe    # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parent
-DEFAULT_XP = r"C:\Program Files (x86)\Steam\steamapps\common\X-Plane 12"
+def _auto_xplane():
+    """Auto-detect an X-Plane 12 installation (no hardcoded install path)."""
+    import glob, os, re, string
+    cands = []
+    if os.name == "nt":
+        try:
+            import winreg
+        except ImportError:
+            winreg = None
+        if winreg:
+            def _reg(hive, sub, name):
+                try:
+                    with winreg.OpenKey(hive, sub) as k:
+                        return winreg.QueryValueEx(k, name)[0]
+                except OSError:
+                    return None
+            for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                for sub in (r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 2014780",
+                            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 2014780",
+                            r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 2014780"):
+                    v = _reg(hive, sub, "InstallLocation")
+                    if v:
+                        cands.append(v)
+            sp = _reg(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath")
+            if sp:
+                cands.append(os.path.join(sp, "steamapps", "common", "X-Plane 12"))
+                try:
+                    with open(os.path.join(sp, "steamapps", "libraryfolders.vdf"), encoding="utf-8", errors="ignore") as f:
+                        for m in re.finditer(r'"path"\s+"([^"]+)"', f.read()):
+                            cands.append(os.path.join(m.group(1).replace("\\\\", "\\"), "steamapps", "common", "X-Plane 12"))
+                except OSError:
+                    pass
+        for d in string.ascii_uppercase:
+            root = d + ":\\"
+            if not os.path.isdir(root):
+                continue
+            cands.extend(p for p in glob.glob(os.path.join(root, "*X-Plane*")) if os.path.isdir(p))
+            for sub in (r"Steam\steamapps\common\X-Plane 12",
+                        r"Program Files (x86)\Steam\steamapps\common\X-Plane 12",
+                        r"Program Files\Steam\steamapps\common\X-Plane 12",
+                        r"SteamLibrary\steamapps\common\X-Plane 12"):
+                cands.append(os.path.join(root, sub))
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, "X-Plane.exe")):
+            return c
+    return None
+
+
 
 
 def _sha16(path: pathlib.Path) -> str:
@@ -34,11 +81,16 @@ def _sha16(path: pathlib.Path) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Build the install payload from your own original game files.")
-    ap.add_argument("--xplane", default=DEFAULT_XP, help="X-Plane 12 root folder (default: Steam library path)")
+    ap.add_argument("--xplane", default=None, help="X-Plane 12 root folder (default: auto-detect)")
     ap.add_argument("--out", default=str(REPO / "payload"), help="output payload folder (default: ./payload)")
     a = ap.parse_args(argv)
-    xp = pathlib.Path(a.xplane)
+    xplane_dir = a.xplane or _auto_xplane()
+    if not xplane_dir:
+        print("[error] could not auto-detect X-Plane 12; pass --xplane <your X-Plane 12 folder>", file=sys.stderr)
+        return 1
+    xp = pathlib.Path(xplane_dir)
     out = pathlib.Path(a.out)
+    print(f"[xplane] {xp}")
 
     if not (xp / "X-Plane.exe").is_file():
         print(f"[error] X-Plane.exe not found under: {xp}\n        pass --xplane <your X-Plane 12 folder>", file=sys.stderr)
