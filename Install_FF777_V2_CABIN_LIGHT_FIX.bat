@@ -54,7 +54,49 @@ for %%S in ("773_Cabin_Lights.obj" "777_Cabin_Lights.obj" "f_cabin_lights.obj" "
     )
 )
 if "%MISSING%"=="1" (
-    echo        请把本 BAT 放在修复包文件夹内（解压完整）再运行。
+    if not exist "!SRC!build_payload.py" (
+        echo        请把本 BAT 放在修复包文件夹内（解压完整）再运行。
+        pause
+        exit /b 1
+    )
+    echo.
+    echo [提示] 当前文件夹是 GitHub 源码包（按版权要求不含改好的 OBJ 文件）。
+    echo        正在调用 build_payload.py 用本机正版 X-Plane 文件生成 payload...
+    set "PY="
+    where py >nul 2>&1
+    if not errorlevel 1 set "PY=py -3"
+    if not defined PY (
+        for /f "delims=" %%W in ('where python 2^>nul') do if not defined PY set "PY=%%W"
+    )
+    if not defined PY (
+        for /d %%P in ("%LOCALAPPDATA%\Programs\Python\Python*") do if not defined PY if exist "%%~P\python.exe" set "PY=%%~P\python.exe"
+    )
+    if not defined PY (
+        echo [错误] 未找到 Python（需要 Python 3.10+）。
+        echo        请先安装 Python，然后在本文件夹运行:
+        echo            python build_payload.py
+        echo        再运行生成的 payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat。
+        echo        也可以直接用带完整文件的本地安装包（FF777_V2_CABIN_LIGHT_FIX_INSTALLER.zip）。
+        pause
+        exit /b 1
+    )
+    if "!PY!"=="py -3" (
+        py -3 "!SRC!build_payload.py"
+    ) else (
+        "!PY!" "!SRC!build_payload.py"
+    )
+    if errorlevel 1 (
+        echo [错误] build_payload.py 执行失败，请查看上面的报错信息。
+        pause
+        exit /b 1
+    )
+    if exist "!SRC!payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat" (
+        echo.
+        echo [完成] payload 已生成，继续安装...
+        call "!SRC!payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat"
+        exit /b !errorlevel!
+    )
+    echo [错误] payload 生成后未找到安装脚本，请手动运行 payload 文件夹里的 BAT。
     pause
     exit /b 1
 )
