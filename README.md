@@ -38,13 +38,15 @@ FlightFactor 777 v2（X-Plane 12）驾驶舱漏光修复 / Cabin light leak fix 
 
    ```
    ANIM_begin
-   ANIM_hide 1 1 FlyWithLua/ff777_cabinlight_hide
+   ANIM_hide 0.5 10 1-sim/ckpt/bLamps/cabinPassButton
    ... 原始内容不变 ...
    ANIM_end
    ```
 
-3. `src/ff777_cabinlight_zone.lua`（FlyWithLua，`do_every_frame`）根据门/帘子开合和相机位置写自定义 dataref
-   `FlyWithLua/ff777_cabinlight_hide`。
+3. `ff777_cabinlight_zone.lua`（FlyWithLua，`do_every_frame`）根据门/帘子开合和相机位置写 FF777 常驻可写 dataref
+   `1-sim/ckpt/bLamps/cabinPassButton`（机模 OBJ 中无引用，不会和其它动画冲突）。用它而不是 FlyWithLua 自定义
+   dataref，是因为 FlyWithLua 脚本在启动后首次加载飞机时要等 OBJ 解析之后才运行，自定义 dataref 当时还不存在，
+   会导致首次加载无效、必须重载机模第二次才生效；1-sim 数据在 OBJ 解析时已存在，所以首次加载即生效。
 
 ### 仓库结构（文件均在仓库根目录）
 ```
@@ -111,12 +113,12 @@ The door plane adapts per variant: 777-300ER wall mount 4.91 + plane 2.00, CG 34
 
    ```
    ANIM_begin
-   ANIM_hide 1 1 FlyWithLua/ff777_cabinlight_hide
+   ANIM_hide 0.5 10 1-sim/ckpt/bLamps/cabinPassButton
    ... original content unchanged ...
    ANIM_end
    ```
 
-3. `src/ff777_cabinlight_zone.lua` (FlyWithLua, `do_every_frame`) drives the custom dataref `FlyWithLua/ff777_cabinlight_hide`
+3. `ff777_cabinlight_zone.lua` (FlyWithLua, `do_every_frame`) drives the always-present FF777 dataref `1-sim/ckpt/bLamps/cabinPassButton`
    from the door/curtain state and the camera position.
 
 ### Usage (requires your own licensed X-Plane 12 + FF777 v2 + FlyWithLua)
