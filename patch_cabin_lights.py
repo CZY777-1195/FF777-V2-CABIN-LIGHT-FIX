@@ -5,12 +5,14 @@
 The patch wraps every light of a cabin-light object in ONE outer conditional group:
 
     ANIM_begin
-    ANIM_hide 1 1 FlyWithLua/ff777_cabinlight_hide
+    ANIM_hide 0.5 10 1-sim/ckpt/bLamps/cabinPassButton
     ... original content unchanged ...
     ANIM_end
 
-so the FlyWithLua script (src/ff777_cabinlight_zone.lua) can hide all cabin point
+so the FlyWithLua script (ff777_cabinlight_zone.lua) can hide all cabin point
 lights at once when the camera is inside the cockpit with the door closed.
+1-sim/ckpt/bLamps/cabinPassButton is an always-present FF777 dataref (unused by
+any FF777 OBJ), so the ANIM_hide binding works on the very first aircraft load.
 
 No original FlightFactor file is shipped with this project; point --xplane to your
 own installation.
@@ -22,7 +24,8 @@ import hashlib
 import pathlib
 import sys
 
-MARK = b"FlyWithLua/ff777_cabinlight_hide"
+MARK = b"1-sim/ckpt/bLamps/cabinPassButton"
+OLD_MARK = b"FlyWithLua/ff777_cabinlight_hide"
 
 # (path relative to the X-Plane 12 root, output file name, aircraft)
 TARGETS = [
@@ -33,12 +36,38 @@ TARGETS = [
 ]
 
 
+def _strip_old_wrapper(lines):
+    """Remove the wrapper inserted by older versions (blank + ANIM_begin + ANIM_hide old mark)."""
+    hide_idx = None
+    for i, ln in enumerate(lines):
+        if ln.strip().startswith(b"ANIM_hide") and OLD_MARK in ln:
+            hide_idx = i
+            break
+    if hide_idx is None:
+        raise ValueError("old patch marker found but its ANIM_hide line is missing")
+    start = hide_idx
+    while start > 0 and lines[start - 1].strip() == b"ANIM_begin":
+        start -= 1
+        break
+    if start > 0 and lines[start - 1].strip() == b"":
+        start -= 1  # the blank line inserted by the old wrapper
+    del lines[start:hide_idx + 1]
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].strip() == b"ANIM_end":
+            del lines[i]
+            break
+    return lines
+
+
 def patch_bytes(raw: bytes) -> bytes:
     """Return the patched OBJ content. Idempotent: already patched input is returned as-is."""
     if MARK in raw:
         return raw
     nl = b"\r\n" if b"\r\n" in raw else b"\n"
     lines = raw.split(nl)
+    if OLD_MARK in raw:
+        # older patch (FlyWithLua/ff777_cabinlight_hide): strip its outer group and re-wrap below
+        lines = _strip_old_wrapper(lines)
 
     open_idx = None
     for i, ln in enumerate(lines):
@@ -57,7 +86,7 @@ def patch_bytes(raw: bytes) -> bytes:
 
     # Insert from bottom to top so the first index stays valid.
     lines.insert(last_light + 1, b"\tANIM_end")
-    lines[open_idx + 1:open_idx + 1] = [b"", b"\tANIM_begin", b"\tANIM_hide\t1\t1\t" + MARK]
+    lines[open_idx + 1:open_idx + 1] = [b"", b"\tANIM_begin", b"\tANIM_hide\t0.5\t10\t" + MARK]
     return nl.join(lines)
 
 
