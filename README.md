@@ -10,7 +10,7 @@ FlightFactor 777 v2（X-Plane 12）驾驶舱漏光修复 / Cabin light leak fix 
 注意！！！：补丁patchxplane因规避相关法律风险已删除
 ### 这是什么
 修复 FlightFactor 777 v2 在 X-Plane 12 中**客舱点光（`LIGHT_PARAM`）照进驾驶舱**导致驾驶舱漏光/发绿的问题。
-另附带一个 Steam X-Plane 12.4.5 的 `X-Plane.exe` 补丁工具（`camera/minimum_agl` 默认 1.7 → -15000、教员台 ILS/VOR 崩溃修复）。
+本仓库不再包含 `X-Plane.exe` 补丁工具；如你的本地修复包带有 `X-Plane.exe`（自行生成/自用），安装脚本仍会一并安装。
 
 ### 支持的机型
 - 777-300ER（`773_Cabin_Lights.obj`，806 盏灯）
@@ -53,23 +53,22 @@ Install_FF777_V2_CABIN_LIGHT_FIX.bat    一键安装（管理员提权、备份�
 Restore_FF777_V2_CABIN_LIGHT_FIX.bat    一键还原
 README_INSTALL.txt                      中英文安装说明
 patch_cabin_lights.py                   从本机原版 OBJ 生成客舱灯补丁
-patch_xplane_exe.py                     从本机原版 X-Plane.exe 生成补丁（仅 Steam 12.4.5）
 build_payload.py                        汇总生成 payload/（补丁文件 + 脚本 + BAT）
 ```
 
 ### 使用（需要本机正版 X-Plane 12 + FF777 v2 + FlyWithLua）
-仓库**不包含**任何 Laminar Research / FlightFactor 版权文件；所有被修改的游戏文件都由工具从你本机正版文件生成。
+仓库**不包含**任何 Laminar Research / FlightFactor 版权文件；被修改的客舱灯 OBJ 由工具从你本机正版文件生成。
 
 ```bat
 :: 1. 生成 payload
-python build_payload.py --xplane "C:/Program Files (x86)/Steam/steamapps/common/X-Plane 12"
+python build_payload.py
 
 :: 2. 关闭 X-Plane，右键以管理员身份运行
 payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat
 ```
 
 还原：`payload\Restore_FF777_V2_CABIN_LIGHT_FIX.bat`。原文件备份在 `<X-Plane 12>\777V2_fixes_backup\<时间戳>\`。
-`X-Plane.exe` 补丁仅支持 Steam X-Plane 12.4.5 原版（SHA256 `0751e1f2...`），版本不符会拒绝修改。
+安装/还原 BAT 与 `build_payload.py` 均**不写死安装目录**：自动探测（运行中的 X-Plane 进程、Steam 注册表与库、X-Plane 注册表、各盘常见位置），找不到时会提示输入；也可直接传目录（BAT）或 `--xplane "<目录>"`（脚本）。
 
 ### 注意
 - 需要 FlyWithLua；没有它 OBJ 隐藏条件永远为 0（等于原厂状态）。
@@ -82,7 +81,7 @@ payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat
 Attention!!!: The patch 'patchxplane' has been removed to avoid related legal risks.
 ### What is this
 Fixes cabin point lights (`LIGHT_PARAM`) leaking into the cockpit of the FlightFactor 777 v2 in X-Plane 12.
-Also ships a patch tool for the Steam X-Plane 12.4.5 `X-Plane.exe` (`camera/minimum_agl` default 1.7 → -15000 and a flight-instructor ILS/VOR crash fix).
+This repository no longer includes the `X-Plane.exe` patch tool; if a local payload still contains `X-Plane.exe` (built locally for personal use), the installer will install it as well.
 
 ### Supported variants
 - 777-300ER (`773_Cabin_Lights.obj`, 806 lights)
@@ -119,18 +118,18 @@ The door plane adapts per variant: 777-300ER wall mount 4.91 + plane 2.00, CG 34
    from the door/curtain state and the camera position.
 
 ### Usage (requires your own licensed X-Plane 12 + FF777 v2 + FlyWithLua)
-No Laminar Research or FlightFactor files are stored here — every patched game file is generated locally from your own originals.
+No Laminar Research or FlightFactor files are stored here — the patched cabin-light OBJs are generated locally from your own originals.
 
 ```bat
 :: 1. build the payload from your own files
-python build_payload.py --xplane "C:/Program Files (x86)/Steam/steamapps/common/X-Plane 12"
+python build_payload.py
 
 :: 2. close X-Plane, then right-click -> Run as administrator
 payload\Install_FF777_V2_CABIN_LIGHT_FIX.bat
 ```
 
 Restore: `payload\Restore_FF777_V2_CABIN_LIGHT_FIX.bat`. Originals are backed up under `<X-Plane 12>\777V2_fixes_backup\<timestamp>\`.
-The `X-Plane.exe` patch only supports the original Steam X-Plane 12.4.5 binary (SHA256 `0751e1f2...`); any other version is rejected untouched.
+The installer/restore BATs and `build_payload.py` contain **no hardcoded install path**: they auto-detect X-Plane 12 (running X-Plane process, Steam registry/libraries, Laminar registry, drive scan) and prompt for input if not found (or pass a folder / `--xplane "<folder>"`).
 
 ### Notes
 - Requires FlyWithLua; without it the OBJ hide condition stays 0 (stock behaviour).
