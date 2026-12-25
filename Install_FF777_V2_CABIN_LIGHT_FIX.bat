@@ -47,7 +47,7 @@ if not exist "!XPDIR!\Resources\plugins\FlyWithLua\Scripts" (
 )
 
 set "MISSING=0"
-for %%S in ("X-Plane.exe" "773_Cabin_Lights.obj" "777_Cabin_Lights.obj" "f_cabin_lights.obj" "f_crew_lamps.obj" "ff777_cabinlight_zone.lua") do (
+for %%S in ("773_Cabin_Lights.obj" "777_Cabin_Lights.obj" "f_cabin_lights.obj" "f_crew_lamps.obj" "ff777_cabinlight_zone.lua") do (
     if not exist "!SRC!%%~S" (
         echo [错误] 修复包文件缺失：!SRC!%%~S
         set "MISSING=1"
@@ -80,7 +80,7 @@ set "MANIFEST=!BK!\manifest.txt"
 set /a OK_NEW=0, OK_SAME=0, FAIL=0
 
 echo 开始检查并安装...
-call :install_one "X-Plane.exe" "X-Plane.exe"
+if exist "!SRC!X-Plane.exe" call :install_one "X-Plane.exe" "X-Plane.exe"
 call :install_one "773_Cabin_Lights.obj" "Aircraft\FlightFactor777_200ER\objects\777\cbn\773_Cabin_Lights.obj"
 call :install_one "777_Cabin_Lights.obj" "Aircraft\FlightFactor777_200ER\objects\777\cbn\777_Cabin_Lights.obj"
 call :install_one "f_cabin_lights.obj" "Aircraft\FlightFactor777_200ER\objects\777\cbn_cargo\f_cabin_lights.obj"
